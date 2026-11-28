@@ -779,8 +779,8 @@ const OTHER = '__other';
 const TRACK_COLORS = ['#2c6e73','#8b5e34','#4a5fa8','#7a4d8c','#3f7d4f','#a8553a','#2f6f9a','#6b6b2a'];
 
 const GTABS = ['home','programs','perf','people','staff','rooms','settings'];
-const PTABS = ['dashboard','stats','participants','checkin','attendance','deposit','fee','lodging','lodgegender','stamp','mission','survey','counter','staff','budget','tasks','schedule','fields','data','setup'];
-const PTAB_MOD = {checkin:'checkin', attendance:'attendance', deposit:'deposit', fee:'fee', lodging:'lodging', lodgegender:'lodging', stamp:'stamp', mission:'mission', survey:'survey', counter:'counter', staff:'staff', budget:'budget', tasks:'tasks'};
+const PTABS = ['dashboard','stats','participants','checkin','attendance','deposit','fee','lodging','stamp','mission','survey','counter','staff','budget','tasks','schedule','fields','data','setup'];
+const PTAB_MOD = {checkin:'checkin', attendance:'attendance', deposit:'deposit', fee:'fee', lodging:'lodging', stamp:'stamp', mission:'mission', survey:'survey', counter:'counter', staff:'staff', budget:'budget', tasks:'tasks'};
 
 const MODULES = [
   {k:'attendance', label:'출결·수료', desc:'시간표마다 출석 체크, 출석률·수료 판정, 서명 출석부 인쇄'},
@@ -831,7 +831,7 @@ const DEFAULT_LABELS = {
   'app.title':'교육사업관리시스템', 'org.name':'행복황촌협동조합',
   'g.home':'홈', 'g.perf':'통계·성과', 'g.programs':'사업 목록', 'g.people':'참여자 명부', 'g.rooms':'숙소', 'g.settings':'설정', 'nav.stats':'통계',
   'nav.dashboard':'현황', 'nav.participants':'참여자', 'nav.checkin':'현장 체크인', 'nav.attendance':'출결', 'nav.deposit':'보증금',
-  'nav.lodging':'숙소 배정', 'nav.lodgegender':'성별 배정 현황', 'nav.survey':'만족도', 'nav.fee':'참가비', 'nav.stamp':'스탬프·쿠폰', 'nav.mission':'미션·콘텐츠', 'nav.counter':'방문객 세기', 'nav.staff':'강사·도우미', 'nav.budget':'예산·지출', 'nav.tasks':'할 일·증빙', 'g.staff':'강사·도우미', 'nav.schedule':'회차·시간표', 'nav.fields':'신청서 항목', 'nav.data':'엑셀·보고서', 'nav.setup':'사업 설정',
+  'nav.lodging':'숙소 배정', 'nav.survey':'만족도', 'nav.fee':'참가비', 'nav.stamp':'스탬프·쿠폰', 'nav.mission':'미션·콘텐츠', 'nav.counter':'방문객 세기', 'nav.staff':'강사·도우미', 'nav.budget':'예산·지출', 'nav.tasks':'할 일·증빙', 'g.staff':'강사·도우미', 'nav.schedule':'회차·시간표', 'nav.fields':'신청서 항목', 'nav.data':'엑셀·보고서', 'nav.setup':'사업 설정',
   'sec.basic':'기본 정보', 'sec.custom':'사업별 항목', 'sec.deposit':'보증금', 'sec.site':'현장', 'sec.after':'사후 관리',
   'f.name':'이름', 'f.phone':'전화번호', 'f.gender':'성별', 'f.age':'연령대', 'f.region':'지역', 'f.org':'소속', 'f.email':'이메일',
   'f.track':'과정', 'f.cohort':'참여회차', 'f.status':'상태', 'f.appliedAt':'신청일시', 'f.source':'신청경로',
@@ -1091,7 +1091,7 @@ let conf = Object.assign({mode:'local', apiUrl:'https://hwangchon-edu-b386a-defa
 /* 링크로 접근키 자동 입력: …/edu-management/#k=접근키 (주소 # 뒤 값은 서버로 전송되지 않고, 입력 후 주소창에서 지워집니다) */
 (function(){ try{ const m=/[#&]k=([A-Za-z0-9_-]{12,})/.exec(location.hash); if(m){ conf.key=m[1]; saveJSON(K.conf,conf); history.replaceState(null,'',location.pathname+location.search); } }catch(e){} })();
 let state, pending=[];
-const ui = { area:'global', gtab:'home', ptab:'dashboard', pid:'', tid:'all', cohort:{}, status:[], pfilter:[], pcoh:{}, dep:[], sa:[], sc:[], roomG:'', roomFit:false, partG:'', gUnOnly:false, mOpen:'', hfOpen:'', hfAt:0, q:'', ckq:'', sort:{key:'appliedAt',dir:1}, sel:new Set(), mask:false, needsRender:false, depFilter:'all', open:{}, tplId:'', roomDraft:null, year:'all', peopleQ:'', notice:'' };
+const ui = { area:'global', gtab:'home', ptab:'dashboard', pid:'', tid:'all', cohort:{}, status:[], pfilter:[], pcoh:{}, dep:[], sa:[], sc:[], roomG:'', roomFit:false, partG:'', lodgeS:'', mOpen:'', hfOpen:'', hfAt:0, q:'', ckq:'', sort:{key:'appliedAt',dir:1}, sel:new Set(), mask:false, needsRender:false, depFilter:'all', open:{}, tplId:'', roomDraft:null, year:'all', peopleQ:'', notice:'' };
 (function(){ const u=loadJSON(K.ui,SS)||loadJSON(K.ui); if(u){ ['area','gtab','ptab','pid','tid','year'].forEach(k=>{ if(u[k]!=null) ui[k]=u[k]; }); } })();
 function saveUi(){ const v={area:ui.area,gtab:ui.gtab,ptab:ui.ptab,pid:ui.pid,tid:ui.tid,year:ui.year}; saveJSON(K.ui,v,SS); saveJSON(K.ui,v); }
 let saving=false, saveAgain=false, lastSaveErr='';
@@ -2025,12 +2025,12 @@ ACT.depNoshow=async()=>{ const cid=defaultCohort(true); const ps=partsOf(ui.pid,
 VIEWS.lodging=()=>{
   const prog=P(); if(!cohortsOf(prog.id,curTid()).length) return vhead(esc(L('nav.lodging')))+noCohorts();
   const cid=defaultCohort(false), c=coll('cohorts')[cid], night=nightsOfCohort(c)[0];
-  const rooms=roomsAll().filter(r=>r.active!==false); const psAll=partsOf(prog.id,'all').filter(p=>p.cohortId===cid&&isActive(p)).sort((a,b)=>cmpKo(a.name,b.name)); const un=psAll.filter(p=>!hasRoom(p)); const ps=ui.partG?psAll.filter(p=>ui.partG==='none'?!p.gender:p.gender===ui.partG):psAll;
+  const rooms=roomsAll().filter(r=>r.active!==false); const psAll=partsOf(prog.id,'all').filter(p=>p.cohortId===cid&&isActive(p)).sort((a,b)=>cmpKo(a.name,b.name)); const un=psAll.filter(p=>!hasRoom(p)); const ps=psAll.filter(p=>(!ui.partG||(ui.partG==='none'?!p.gender:p.gender===ui.partG))&&(!ui.lodgeS||(ui.lodgeS==='un'?!hasRoom(p):hasRoom(p))));
   let h=vhead(`${esc(L('nav.lodging'))} · ${esc(cohortLabel(c))} (${esc(fmtDate(night))} 밤)`,`① 숙소(객실)를 등록하고 ② 참여자마다 숙소를 고르면 됩니다. 숙소 목록은 모든 사업이 함께 쓰고, 같은 날 밤 다른 사업이 쓰는 침대도 함께 계산합니다.`);
   h+=`<div class="toolbar">${cohortSelect(cid,false)}<span class="grow"></span><button class="btn" data-act="gtabRooms">숙소 목록 관리 (${roomsAll().length})</button><button class="btn" data-act="autoAssign">빈 침대 자동 배정</button><button class="btn" data-act="printRooms">배정표 인쇄</button></div>`;
   h+=roomAddForm(!rooms.length); if(!rooms.length) return h;
-  h+=`<div class="toolbar"><label class="note">참여자 성별 <select data-chg="lodgeFilter" data-k="partG">${[['','전체'],['m','남성'],['f','여성'],['none','성별 미기재']].map(([v,l])=>`<option value="${v}" ${ui.partG===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="note">객실 구분 <select data-chg="lodgeFilter" data-k="roomG">${[['','전체 객실'],['m','남성 전용'],['f','여성 전용'],['mixed','혼성 가능'],['none','구분 미지정']].map(([v,l])=>`<option value="${v}" ${ui.roomG===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="chk" style="min-height:auto"><input type="checkbox" data-chg="lodgeFilter" data-k="roomFit" ${ui.roomFit?'checked':''}> 참여자 성별에 맞는 객실만 보기</label></div>`;
-  h+=`<div class="grid two"><div class="card"><h3>참여자별 배정 (${psAll.length-un.length}/${psAll.length})${ui.partG?` <span class="note">· ${ps.length}명 표시</span>`:''}</h3>`;
+  h+=`<div class="toolbar"><label class="note">배정 상태 <select data-chg="lodgeFilter" data-k="lodgeS">${[['','전체'],['un',`미배정만 (${un.length})`],['done','배정 완료만']].map(([v,l])=>`<option value="${v}" ${ui.lodgeS===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="note">참여자 성별 <select data-chg="lodgeFilter" data-k="partG">${[['','전체'],['m','남성'],['f','여성'],['none','성별 미기재']].map(([v,l])=>`<option value="${v}" ${ui.partG===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="note">객실 구분 <select data-chg="lodgeFilter" data-k="roomG">${[['','전체 객실'],['m','남성 전용'],['f','여성 전용'],['mixed','혼성 가능'],['none','구분 미지정']].map(([v,l])=>`<option value="${v}" ${ui.roomG===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="chk" style="min-height:auto"><input type="checkbox" data-chg="lodgeFilter" data-k="roomFit" ${ui.roomFit?'checked':''}> 참여자 성별에 맞는 객실만 보기</label></div>`;
+  h+=`<div class="grid two"><div class="card"><h3>참여자별 배정 (${psAll.length-un.length}/${psAll.length})${ps.length!==psAll.length?` <span class="note">· ${ps.length}명 표시</span>`:''}</h3>`;
   h+=ps.length?`<div class="tbl-wrap flat" style="max-height:620px"><table class="tbl"><thead><tr><th>${esc(L('f.name'))}</th><th>${esc(L('f.gender'))}</th><th>${esc(L('f.room'))}</th></tr></thead><tbody>`+ps.map(p=>`<tr><td><b>${esc(p.name)}</b><div class="note">${esc(p.org||'')}</div></td><td>${esc(optLabel('gender',p.gender||''))}</td><td><select id="rs-${esc(p.id)}" data-chg="assignRoom" data-id="${esc(p.id)}">${roomOptions(p,cid,true)}</select></td></tr>`).join('')+`</tbody></table></div>`:`<div class="empty">${psAll.length?'조건에 맞는 참여자가 없습니다.':'참여 인원이 없습니다.'}</div>`;
   h+=`</div><div class="card"><h3>숙소 현황 (${esc(fmtDate(night))} 밤)</h3>${roomCards(night,prog.id,ui.roomG)}</div></div>`;
   return h;
@@ -2059,31 +2059,6 @@ ACT.autoAssign=async()=>{
   if(!await confirmBox('자동 배정',`${plan.length}명을 아래처럼 배정합니다. 성별이 다른 사람은 '혼성 가능' 객실이 아니면 같은 방에 넣지 않습니다.\n\n${plan.map(x=>`${esc(x.p.name)} → ${esc(roomName(x.r))}`).join('\n')}${fails.length?`\n\n배정 못함 ${fails.length}명: ${fails.map(p=>esc(p.name)).join(', ')}${fails.some(p=>!p.gender)?"\n※ 성별이 비어 있는 사람은 다른 사람과 같은 방에 넣지 않습니다.":''}`:''}`,'배정')) return;
   commit(plan.map(x=>({op:'patch',c:'participants',id:x.p.id,f:{roomId:x.r.id}})),`자동 숙소 배정 ${plan.length}명 (${cohortLabel(c)})`); };
 
-
-VIEWS.lodgegender=()=>{
-  const prog=P(); if(!cohortsOf(prog.id,curTid()).length) return vhead(esc(L('nav.lodgegender')))+noCohorts();
-  const cid=defaultCohort(false), c=coll('cohorts')[cid], night=nightsOfCohort(c)[0];
-  let h=vhead(`${esc(L('nav.lodgegender'))} · ${esc(cohortLabel(c))} (${esc(fmtDate(night))} 밤)`,'참여자 성별로 나눠 숙소가 배정된 사람과 아직 배정되지 않은 사람을 따로 봅니다. 미배정인 사람은 성별에 맞는 객실만 골라 바로 배정할 수 있습니다.');
-  const rooms=roomsAll().filter(r=>r.active!==false);
-  h+=`<div class="toolbar">${cohortSelect(cid,false)}<label class="chk" style="min-height:auto"><input type="checkbox" data-chg="lodgeFilter" data-k="gUnOnly" ${ui.gUnOnly?'checked':''}> 미배정만 보기</label><span class="grow"></span><button class="btn" data-act="autoAssign">빈 침대 자동 배정</button><button class="btn" data-act="gtabRooms">숙소 목록 관리 (${roomsAll().length})</button></div>`;
-  if(!rooms.length) return h+roomAddForm(true);
-  const all=partsOf(prog.id,'all').filter(p=>p.cohortId===cid&&isActive(p)).sort((a,b)=>cmpKo(a.name,b.name));
-  const gOf=p=>(p.gender==='m'||p.gender==='f')?p.gender:'';
-  const bad=p=>{ const r=coll('rooms')[p.roomId]; return !!r&&((r.gender==='m'&&p.gender==='f')||(r.gender==='f'&&p.gender==='m')); };
-  const kind=r=>({m:'남성 전용',f:'여성 전용',mixed:'혼성 가능'}[r.gender]||'구분 미지정');
-  const groups=[['m','남성'],['f','여성'],['','성별 미기재']].map(([g,label])=>{ const ps=all.filter(p=>gOf(p)===g); return {g,label,ps,un:ps.filter(p=>!hasRoom(p)),done:ps.filter(p=>hasRoom(p))}; });
-  const nBad=all.filter(bad).length;
-  h+=`<div class="grid kpis" style="margin-bottom:16px">${groups.map(x=>`<div class="kpi"><div class="k">${esc(x.label)} 미배정</div><div class="v ${x.un.length?'':'ok'}">${x.un.length}<small> / ${x.ps.length}명</small></div></div>`).join('')}<div class="kpi"><div class="k">객실 성별 불일치</div><div class="v ${nBad?'bad':''}">${nBad}<small>명</small></div></div></div>`;
-  if(!all.length) return h+`<div class="card"><div class="empty">이 회차에 참여 인원이 없습니다.</div></div>`;
-  h+=`<div class="grid two">`+groups.filter(x=>x.ps.length).map(x=>{
-    let b=`<div class="card"><h3>${esc(x.label)} <span class="note">· 전체 ${x.ps.length}명 · 배정 ${x.done.length} · 미배정 ${x.un.length}</span></h3>`;
-    b+=`<h4 style="margin:6px 0">미배정 (${x.un.length})</h4>`;
-    b+=x.un.length?`<div class="tbl-wrap flat"><table class="tbl"><thead><tr><th>${esc(L('f.name'))}</th><th>${esc(L('f.room'))}${x.g?' (성별에 맞는 객실만)':''}</th></tr></thead><tbody>${x.un.map(p=>`<tr><td><b>${esc(p.name)}</b><div class="note">${esc(p.org||'')}</div></td><td><select id="rs-${esc(p.id)}" data-chg="assignRoom" data-id="${esc(p.id)}">${roomOptions(p,cid,2)}</select></td></tr>`).join('')}</tbody></table></div>`:`<p class="note">미배정 인원이 없습니다.</p>`;
-    if(!ui.gUnOnly){ b+=`<h4 style="margin:14px 0 6px">배정 완료 (${x.done.length})</h4>`;
-      b+=x.done.length?`<div class="tbl-wrap flat"><table class="tbl"><thead><tr><th>${esc(L('f.name'))}</th><th>배정 숙소</th><th>객실 구분</th></tr></thead><tbody>${x.done.map(p=>{ const r=coll('rooms')[p.roomId]; return `<tr class="click" data-act="editP" data-id="${esc(p.id)}"><td><b>${esc(p.name)}</b></td><td class="nw">${esc(roomName(r))}</td><td class="nw">${bad(p)?'<span class="b bad">성별 불일치</span>':`<span class="b">${esc(kind(r))}</span>`}</td></tr>`; }).join('')}</tbody></table></div>`:`<p class="note">아직 배정된 사람이 없습니다.</p>`; }
-    return b+`</div>`; }).join('')+`</div>`;
-  return h;
-};
 
 /* ---------------- 만족도 ---------------- */
 VIEWS.survey=()=>{
