@@ -864,7 +864,7 @@ const DEFAULT_TEMPLATES = [
   {id:'thanks', title:'참여 감사·만족도 요청', body:'[{사업명}]\n{이름}님, 참여해 주셔서 감사합니다. 더 좋은 프로그램을 위해 짧은 만족도 조사에 응답 부탁드립니다.\n문의: {문의처}'},
   {id:'refund', title:'보증금 환불 안내', body:'[{사업명}]\n{이름}님, 참여해 주셔서 감사합니다. 보증금 {보증금}을 {환불계좌}로 환불했습니다.\n문의: {문의처}'}
 ];
-const TPL_VARS = ['이름','사업명','과정','회차','일정','시작일','시작시간','장소','숙소','보증금','입금계좌','환불계좌','대기순번','문의처','참가비','인원','단체명','쿠폰번호'];
+const TPL_VARS = ['이름','사업명','과정','회차','일정','시작일','시작시간','장소','숙소','보증금','입금계좌','환불계좌','숙소주소','대기순번','문의처','참가비','인원','단체명','쿠폰번호'];
 
 /* ---------------- 유틸 ---------------- */
 const $ = (s,r=document)=>r.querySelector(s);
@@ -2503,7 +2503,7 @@ async function importSurvey(file){
 /* ---------- 안내 문자 ---------- */
 function tplVars(p){ const prog=coll('programs')[p.programId]||{}; const c=cohortOf(p), first=sessionsFor(p.programId,p.trackId).find(x=>(+x.day||1)===1), r=coll('rooms')[p.roomId];
   return {이름:p.name||'',사업명:prog.name||'',과정:multiTrack(p.programId)?trackName(p.trackId):'',회차:c?c.name:'',일정:c?`${fmtDate(c.start)}${c.end&&c.end!==c.start?'~'+fmtDate(c.end):''}`:'',시작일:c?fmtDate(c.start):'',시작시간:first?first.time:'',
-    장소:prog.place||'',숙소:r?roomName(r):'현장에서 안내',보증금:won(prog.depositAmount),입금계좌:prog.bankInfo||'',환불계좌:[p.refundBank,p.refundAccount].filter(Boolean).join(' '),대기순번:waitNo(p)||'',문의처:prog.contact||'',참가비:mod(prog,'fee')?won(feeDueOf(p)):'',인원:seats(p)+'명',단체명:p.groupName||p.name||'',쿠폰번호:p.couponNo||''}; }
+    장소:prog.place||'',숙소:r?roomName(r):'현장에서 안내',숙소주소:r?(r.address||''):'',보증금:won(prog.depositAmount),입금계좌:prog.bankInfo||'',환불계좌:[p.refundBank,p.refundAccount].filter(Boolean).join(' '),대기순번:waitNo(p)||'',문의처:prog.contact||'',참가비:mod(prog,'fee')?won(feeDueOf(p)):'',인원:seats(p)+'명',단체명:p.groupName||p.name||'',쿠폰번호:p.couponNo||''}; }
 function fillTpl(body,p){ const v=tplVars(p); const missing=new Set();
   const text=String(body||'').replace(/\{([^{}\n]{1,10})\}/g,(m,k)=>{ if(!(k in v)) return m; const val=v[k]; if(k==='과정'&&val==='') return ''; if(val===''||val==null){ missing.add(k); return `[${k} 미입력]`; } return String(val); }).replace(/  +/g,' ').replace(/ (\d+차)/,' $1');
   return {text,missing:[...missing]}; }
@@ -3111,6 +3111,7 @@ function partMonth(p){ if(p.checkinAt&&/^\d{4}-\d{2}/.test(p.checkinAt)) return 
 const ROOM_FIELDS=[
   ['house','숙소명','text','필수'],
   ['room','객실명','text','객실이 2개 이상인 숙소만 작성'],
+  ['address','숙소 주소','text','예: 경주시 황오동 123'],
   ['bedSingle','싱글 침대(개)','num',''],
   ['bedQueen','퀸 침대(개)','num',''],
   ['bedExtra','엑스트라 베드(개)','num',''],
@@ -3125,6 +3126,7 @@ const ROOM_FIELDS=[
 ];
 // 엑셀 머리글 → 항목 (위에서부터 먼저 맞는 것)
 const ROOM_SYN=[
+  ['address',/주소|소재지|위치/],
   ['extraFee',/추가\s*인원|인원\s*추가|추가\s*요금|1인\s*1박|추가\s*1인/],
   ['price',/할인|기준\s*요금|평일|숙박료|요금|가격|단가/],
   ['baseCap',/기준\s*인원|기본\s*인원|기준인원|^기준$|^인원(\s*수)?$|숙박\s*인원|^기본$/],
@@ -3166,7 +3168,7 @@ GVIEWS.rooms=()=>{
   const houses=new Set(rs.map(r=>r.house)); const tot=k=>rs.filter(r=>r.active!==false).reduce((a,r)=>a+(+r[k]||0),0);
   h+=`<div class="grid kpis" style="margin-bottom:16px">${[['숙소',houses.size+'곳'],['객실',rs.length+'개'],['배정 정원',tot('beds')+'명'],['침대',`싱글 ${tot('bedSingle')} · 퀸 ${tot('bedQueen')} · 엑스트라 ${tot('bedExtra')}`]].map(([k,v])=>`<div class="kpi"><div class="k">${k}</div><div class="v ${k==='침대'?'wrap':''}" style="font-size:${k==='침대'?15:19}px">${v}</div></div>`).join('')}</div>`;
   let prev='';
-  h+=`<div class="card"><h3>숙소 목록 (${rs.length})</h3><div class="tbl-wrap flat"><table class="tbl rtbl"><thead><tr><th>숙소명</th><th>객실</th><th>침대</th><th class="num">기준<br>인원</th><th class="num">배정<br>정원</th><th class="c">취사</th><th class="num">평일 할인<br>기준요금</th><th class="num">추가인원<br>(1인 1박)</th><th class="c">체크인</th><th>성별</th><th>특이사항</th><th class="c">사용</th></tr></thead><tbody>${rs.map(r=>{ const same=r.house===prev; prev=r.house; return `<tr class="click ${r.active===false?'dim':''} ${same?'same':''}" data-act="roomEdit" data-id="${esc(r.id)}"><td class="nw"><b>${same?'':esc(r.house)}</b></td><td class="nw">${esc(r.room||'')}</td><td class="nw note">${esc(roomBedsText(r))}</td><td class="num">${+r.baseCap||'-'}</td><td class="num"><b>${roomCap(r)}</b></td><td class="c">${r.cook===true?'<span class="b ok">가능</span>':r.cook===false?'<span class="b">불가</span>':'-'}</td><td class="num nw">${r.price?won(r.price):'-'}</td><td class="num nw">${r.extraFee?won(r.extraFee):'-'}</td><td class="c">${esc(r.checkin||'-')}</td><td class="nw note">${esc({m:'남성 전용',f:'여성 전용',mixed:'혼성 가능'}[r.gender]||'-')}</td><td class="w14 note">${esc(r.memo||'')}</td><td class="c">${r.active===false?'<span class="b">안 씀</span>':'<span class="b ok">사용</span>'}</td></tr>`; }).join('')}</tbody></table></div><p class="note">줄을 누르면 고치거나 삭제할 수 있습니다. 평일 할인 기준요금은 현금영수증 발행 조건, 추가인원 요금은 1인 1박 기준입니다.</p></div>`;
+  h+=`<div class="card"><h3>숙소 목록 (${rs.length})</h3><div class="tbl-wrap flat"><table class="tbl rtbl"><thead><tr><th>숙소명</th><th>객실</th><th>주소</th><th>침대</th><th class="num">기준<br>인원</th><th class="num">배정<br>정원</th><th class="c">취사</th><th class="num">평일 할인<br>기준요금</th><th class="num">추가인원<br>(1인 1박)</th><th class="c">체크인</th><th>성별</th><th>특이사항</th><th class="c">사용</th></tr></thead><tbody>${rs.map(r=>{ const same=r.house===prev; prev=r.house; return `<tr class="click ${r.active===false?'dim':''} ${same?'same':''}" data-act="roomEdit" data-id="${esc(r.id)}"><td class="nw"><b>${same?'':esc(r.house)}</b></td><td class="nw">${esc(r.room||'')}</td><td class="w14 note">${esc(r.address||'')}</td><td class="nw note">${esc(roomBedsText(r))}</td><td class="num">${+r.baseCap||'-'}</td><td class="num"><b>${roomCap(r)}</b></td><td class="c">${r.cook===true?'<span class="b ok">가능</span>':r.cook===false?'<span class="b">불가</span>':'-'}</td><td class="num nw">${r.price?won(r.price):'-'}</td><td class="num nw">${r.extraFee?won(r.extraFee):'-'}</td><td class="c">${esc(r.checkin||'-')}</td><td class="nw note">${esc({m:'남성 전용',f:'여성 전용',mixed:'혼성 가능'}[r.gender]||'-')}</td><td class="w14 note">${esc(r.memo||'')}</td><td class="c">${r.active===false?'<span class="b">안 씀</span>':'<span class="b ok">사용</span>'}</td></tr>`; }).join('')}</tbody></table></div><p class="note">줄을 누르면 고치거나 삭제할 수 있습니다. 평일 할인 기준요금은 현금영수증 발행 조건, 추가인원 요금은 1인 1박 기준입니다.</p></div>`;
   h+=`<div class="card"><h3>날짜별 사용 현황</h3><div class="toolbar"><input type="date" id="rm-d" data-chg="roomDate" value="${esc(d)}"><span class="note">${esc(fmtDate(d))} 밤</span></div>${roomCards(d,'')}</div>`;
   return h;
 };
@@ -3179,6 +3181,7 @@ function openRoomForm(id){ const r=id?clone(coll('rooms')[id]||{}):{active:true}
   const m=openModal(`<h3>${id?'숙소 정보 고치기':'숙소 추가'}</h3><form id="rform" autocomplete="off"><div class="fgrid">
     ${F('house','숙소명 <b class="req">*</b>',`<input type="text" name="house" value="${esc(r.house||'')}" list="houseList2" maxlength="40" placeholder="예: 황오여관">`)}
     ${F('room','객실명',`<input type="text" name="room" value="${esc(r.room||'')}" maxlength="20" placeholder="예: 101호, 별채">`,'객실이 2개 이상인 숙소만 작성')}
+    ${F('address','숙소 주소',`<input type="text" name="address" value="${esc(r.address||'')}" maxlength="120" placeholder="예: 경주시 황오동 123-4">`,'같은 숙소의 다른 객실 중 주소가 비어 있는 곳에도 함께 채웁니다',true)}
     <div class="fld full"><span>침대</span><div class="bedrow">${[['bedSingle','싱글'],['bedQueen','퀸'],['bedExtra','엑스트라 베드']].map(([k,l])=>`<label data-f="${k}">${l}${num(k,'0')}<em>개</em></label>`).join('')}</div></div>
     ${F('baseCap','기준 인원수(명)',num('baseCap','예: 2'))}
     ${F('beds','배정 정원(명)',num('beds','자동'),'교육생을 몇 명까지 배정할지. 비우면 기준 인원 + 엑스트라 베드')}
@@ -3201,15 +3204,16 @@ function openRoomForm(id){ const r=id?clone(coll('rooms')[id]||{}):{active:true}
     const g=k=>{ const el=form.querySelector(`[name=${k}]`); return el?String(el.value||'').trim():''; };
     $$('.fld.err,[data-f].err',form).forEach(z=>z.classList.remove('err'));
     const bad=(k,msg)=>{ const z=form.querySelector(`[data-f="${k}"]`); if(z){ z.classList.add('err'); const em=z.querySelector('.errmsg'); if(em) em.textContent=msg; } toast(msg,'err'); return true; };
-    const v={house:g('house'),room:g('room'),checkin:normTime(g('checkin')),memo:g('memo'),gender:g('gender'),active:!!form.querySelector('[name=active]').checked};
+    const v={house:g('house'),room:g('room'),address:g('address'),checkin:normTime(g('checkin')),memo:g('memo'),gender:g('gender'),active:!!form.querySelector('[name=active]').checked};
     const cv=(form.querySelector('[name=cook]:checked')||{}).value; v.cook=cv==='y'?true:cv==='n'?false:'';
     let err=false; for(const k of ['bedSingle','bedQueen','bedExtra','baseCap','beds']){ const s=g(k); if(s===''){ v[k]=''; continue; } const n=Number(s); if(!Number.isInteger(n)||n<0||n>50){ err=bad(k,'0~50 사이 정수로 입력하세요.'); break; } v[k]=n; }
     if(err) return; for(const k of ['price','extraFee']){ const s=g(k); v[k]=s===''?'':Math.round(Number(s)); if(s!==''&&!(v[k]>=0)){ bad(k,'0 이상 숫자로 입력하세요.'); return; } }
     if(!v.house){ bad('house','숙소명을 입력하세요.'); return; }
     if(v.beds===''){ v.beds=roomAutoCap(v); } if(!(v.beds>=1)){ bad('beds','배정 정원을 넣거나 기준 인원·침대 수를 넣어 주세요.'); return; }
     const nm=v.house+(v.room?' '+v.room:''); if(roomsAll().some(o=>o.id!==id&&roomName(o)===nm)){ bad('room',`'${nm}'은(는) 이미 있습니다. 객실명을 다르게 하세요.`); return; }
-    const rid=id||uid('r'); commit([{op:'patch',c:'rooms',id:rid,f:v}],`${id?'숙소 수정':'숙소 추가'}: ${nm} (정원 ${v.beds})`); toast(`${nm} 저장했습니다.`,'ok');
-    if(x==='more'){ closeModal(m); openRoomForm(null); const nf=$('#rform'); if(nf){ ['house','baseCap','bedSingle','bedQueen','bedExtra','price','extraFee','checkin'].forEach(k=>{ const el=nf.querySelector(`[name=${k}]`); if(el&&v[k]!==''&&v[k]!=null) el.value=v[k]; }); const ck=nf.querySelector(`[name=cook][value="${v.cook===true?'y':v.cook===false?'n':''}"]`); if(ck) ck.checked=true; const rm=nf.querySelector('[name=room]'); if(rm) rm.focus(); nf.dispatchEvent(new Event('input')); } return; }
+    const rid=id||uid('r'); const aops=[{op:'patch',c:'rooms',id:rid,f:v}]; if(v.address) roomsAll().forEach(o=>{ if(o.id!==rid&&o.house===v.house&&!String(o.address||'').trim()) aops.push({op:'patch',c:'rooms',id:o.id,f:{address:v.address}}); });
+    commit(aops,`${id?'숙소 수정':'숙소 추가'}: ${nm} (정원 ${v.beds})`); toast(`${nm} 저장했습니다.`,'ok');
+    if(x==='more'){ closeModal(m); openRoomForm(null); const nf=$('#rform'); if(nf){ ['house','address','baseCap','bedSingle','bedQueen','bedExtra','price','extraFee','checkin'].forEach(k=>{ const el=nf.querySelector(`[name=${k}]`); if(el&&v[k]!==''&&v[k]!=null) el.value=v[k]; }); const ck=nf.querySelector(`[name=cook][value="${v.cook===true?'y':v.cook===false?'n':''}"]`); if(ck) ck.checked=true; const rm=nf.querySelector('[name=room]'); if(rm) rm.focus(); nf.dispatchEvent(new Event('input')); } return; }
     closeModal(m); }); }
 
 /* ---- 엑셀 끌어다 놓기 · 가져오기 ---- */
@@ -3221,7 +3225,7 @@ function parseRoomRows(rows){ let hi=-1, map={}; for(let i=0;i<Math.min(rows.len
     if(/^(예시|예\)|※|합계|계)$/.test(g('house'))||/^※/.test(String(row[0]||''))) return;
     let house=g('house'); if(!house&&lastHouse&&(g('room')||g('baseCap')||g('bedSingle')||g('bedQueen'))) house=lastHouse; if(house) lastHouse=house;
     const n=k=>{ const raw=g(k); if(/만/.test(raw)){ const mm=raw.replace(/,/g,'').match(/([\d.]+)\s*만\s*(?:([\d.]+)\s*천)?/); if(mm) return Math.round(parseFloat(mm[1])*10000+(mm[2]?parseFloat(mm[2])*1000:0)); } const s=raw.replace(/[^\d.\-]/g,''); if(s==='') return ''; const v=Math.round(Number(s)); return isFinite(v)?v:''; };
-    const r={house,room:g('room'),bedSingle:n('bedSingle'),bedQueen:n('bedQueen'),bedExtra:n('bedExtra'),cook:ynOf(g('cook')),baseCap:n('baseCap'),price:n('price'),extraFee:n('extraFee'),checkin:normTime(g('checkin')),memo:g('memo'),beds:n('beds'),
+    const r={house,room:g('room'),address:g('address'),bedSingle:n('bedSingle'),bedQueen:n('bedQueen'),bedExtra:n('bedExtra'),cook:ynOf(g('cook')),baseCap:n('baseCap'),price:n('price'),extraFee:n('extraFee'),checkin:normTime(g('checkin')),memo:g('memo'),beds:n('beds'),
       gender:/남/.test(g('gender'))&&!/여/.test(g('gender'))?'m':/여/.test(g('gender'))&&!/남/.test(g('gender'))?'f':/혼|공용|무관/.test(g('gender'))?'mixed':''};
     const probs=[]; if(!r.house) probs.push('숙소명 없음'); ['bedSingle','bedQueen','bedExtra','baseCap','beds'].forEach(k=>{ if(r[k]!==''&&(r[k]<0||r[k]>50)) probs.push(`${ROOM_FIELDS.find(f=>f[0]===k)[1]} 0~50`); });
     if(r.beds==='') r.beds=roomAutoCap(r); if(!(r.beds>=1)&&!probs.length) probs.push('인원·침대 정보 없음');
@@ -3235,7 +3239,7 @@ async function importRoomsFile(file){ if(!file) return; let rows; try{ rows=awai
   const labels=Object.fromEntries(ROOM_FIELDS.map(f=>[f[0],f[1]]));
   const m=openModal(`<h3>숙소 엑셀 가져오기</h3><p class="note">${esc(file.name)} · 알아본 열: ${P0.cols.map(k=>esc(labels[k]||k)).join(', ')}</p>
     <div class="chipline"><span class="b ok">새로 추가 ${nNew}</span><span class="b c">기존 정보 갱신 ${nUpd}</span>${P0.rows.length-ok.length?`<span class="b bad">건너뜀 ${P0.rows.length-ok.length}</span>`:''}</div>
-    <div class="tbl-wrap flat" style="max-height:52vh"><table class="tbl"><thead><tr><th>줄</th><th>처리</th><th>숙소명</th><th>객실</th><th>침대</th><th class="num">기준</th><th class="num">정원</th><th class="c">취사</th><th class="num">평일 할인</th><th class="num">추가 1인</th><th>체크인</th><th>특이사항</th></tr></thead><tbody>${P0.rows.map(x=>`<tr class="${x.probs.length?'dim':''}"><td class="num">${x.line}</td><td class="nw">${x.probs.length?`<span class="b bad">${esc(x.probs.join(', '))}</span>`:x.old?'<span class="b c">갱신</span>':'<span class="b ok">추가</span>'}</td><td class="nw">${esc(x.r.house)}</td><td class="nw">${esc(x.r.room)}</td><td class="nw note">${esc(roomBedsText(x.r))}</td><td class="num">${x.r.baseCap||'-'}</td><td class="num"><b>${x.r.beds||'-'}</b></td><td class="c">${cookLabel(x.r.cook)}</td><td class="num nw">${x.r.price?won(x.r.price):'-'}</td><td class="num nw">${x.r.extraFee?won(x.r.extraFee):'-'}</td><td>${esc(x.r.checkin||'-')}</td><td class="w14 note">${esc(x.r.memo)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="tbl-wrap flat" style="max-height:52vh"><table class="tbl"><thead><tr><th>줄</th><th>처리</th><th>숙소명</th><th>객실</th><th>주소</th><th>침대</th><th class="num">기준</th><th class="num">정원</th><th class="c">취사</th><th class="num">평일 할인</th><th class="num">추가 1인</th><th>체크인</th><th>특이사항</th></tr></thead><tbody>${P0.rows.map(x=>`<tr class="${x.probs.length?'dim':''}"><td class="num">${x.line}</td><td class="nw">${x.probs.length?`<span class="b bad">${esc(x.probs.join(', '))}</span>`:x.old?'<span class="b c">갱신</span>':'<span class="b ok">추가</span>'}</td><td class="nw">${esc(x.r.house)}</td><td class="nw">${esc(x.r.room)}</td><td class="w14 note">${esc(x.r.address||'')}</td><td class="nw note">${esc(roomBedsText(x.r))}</td><td class="num">${x.r.baseCap||'-'}</td><td class="num"><b>${x.r.beds||'-'}</b></td><td class="c">${cookLabel(x.r.cook)}</td><td class="num nw">${x.r.price?won(x.r.price):'-'}</td><td class="num nw">${x.r.extraFee?won(x.r.extraFee):'-'}</td><td>${esc(x.r.checkin||'-')}</td><td class="w14 note">${esc(x.r.memo)}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">배정 정원 칸이 비어 있으면 기준 인원 + 엑스트라 베드로 채웠습니다. 이미 있는 숙소(숙소명+객실명이 같음)는 엑셀 값으로 갱신하되, 엑셀에서 빈 칸은 원래 값을 그대로 둡니다.</p>
     <div class="modal-foot"><button class="btn" data-x="0">취소</button><button class="btn primary" data-x="1" ${ok.length?'':'disabled'}>${ok.length}개 반영하기</button></div>`,{wide:true});
   m.addEventListener('click',e=>{ const b=e.target.closest('button[data-x]'); if(!b) return; if(b.dataset.x==='0'){ closeModal(m); return; }
@@ -3247,10 +3251,10 @@ CHG.roomFile=el=>{ const f=el.files&&el.files[0]; el.value=''; importRoomsFile(f
   document.addEventListener('dragleave',e=>{ if(!zone()||!hasFiles(e)) return; depth=Math.max(0,depth-1); if(!depth) document.body.classList.remove('dragging'); });
   document.addEventListener('dragover',e=>{ if(!zone()||!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; const z=zone(); z.classList.toggle('over',z.contains(e.target)); });
   document.addEventListener('drop',e=>{ const z=zone(); if(!z||!hasFiles(e)) return; e.preventDefault(); depth=0; document.body.classList.remove('dragging'); z.classList.remove('over'); const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) importRoomsFile(f); }); })();
-function roomSheetRows(){ return roomsAll().map(r=>[r.house,r.room||'',+r.bedSingle||'',+r.bedQueen||'',+r.bedExtra||'',cookLabel(r.cook)==='-'?'':cookLabel(r.cook),+r.baseCap||'',numIn(r.price)||'',numIn(r.extraFee)||'',r.checkin||'',r.memo||'',roomCap(r)||'',{m:'남성 전용',f:'여성 전용',mixed:'혼성 가능'}[r.gender]||'',r.active===false?'안 씀':'사용']); }
-const ROOM_HEAD=['숙소명','객실명(객실이 2개 이상인 숙소만 작성)','싱글 침대 개수','퀸 침대 개수','엑스트라 베드 개수','취사 가능 여부','기준 인원수(명)','평일 할인 기준요금(현금영수증 발행 조건)','추가인원 요금(1인 1박 기준)','체크인 시간','기타 특이사항','배정 정원(명)','성별 구분','사용'];
-ACT.roomTpl=async()=>{ try{ const wb=new ExcelJS.Workbook(); addSheet(wb,'숙소 목록',ROOM_HEAD.slice(0,13),[['황오여관','101호',2,0,1,'가능',2,70000,10000,'15:00','2층, 주차 1대','',  '혼성 가능'],['황오여관','102호',0,1,0,'불가',2,80000,15000,'15:00','','',''],['스테이 예시','',1,1,1,'가능',3,120000,20000,'16:00','독채','','']],
-    {title:'숙소 등록 양식',subtitle:'예시 3줄을 지우고 입력하세요. 객실이 하나뿐인 숙소는 객실명을 비웁니다. 배정 정원을 비우면 기준 인원 + 엑스트라 베드로 계산합니다.',widths:[16,18,10,10,12,10,12,18,16,10,24,12,12]});
+function roomSheetRows(){ return roomsAll().map(r=>[r.house,r.room||'',r.address||'',+r.bedSingle||'',+r.bedQueen||'',+r.bedExtra||'',cookLabel(r.cook)==='-'?'':cookLabel(r.cook),+r.baseCap||'',numIn(r.price)||'',numIn(r.extraFee)||'',r.checkin||'',r.memo||'',roomCap(r)||'',{m:'남성 전용',f:'여성 전용',mixed:'혼성 가능'}[r.gender]||'',r.active===false?'안 씀':'사용']); }
+const ROOM_HEAD=['숙소명','객실명(객실이 2개 이상인 숙소만 작성)','숙소 주소','싱글 침대 개수','퀸 침대 개수','엑스트라 베드 개수','취사 가능 여부','기준 인원수(명)','평일 할인 기준요금(현금영수증 발행 조건)','추가인원 요금(1인 1박 기준)','체크인 시간','기타 특이사항','배정 정원(명)','성별 구분','사용'];
+ACT.roomTpl=async()=>{ try{ const wb=new ExcelJS.Workbook(); addSheet(wb,'숙소 목록',ROOM_HEAD.slice(0,14),[['황오여관','101호','경주시 황오동 123-4',2,0,1,'가능',2,70000,10000,'15:00','2층, 주차 1대','',  '혼성 가능'],['황오여관','102호','경주시 황오동 123-4',0,1,0,'불가',2,80000,15000,'15:00','','',''],['스테이 예시','','경주시 성동동 56-7',1,1,1,'가능',3,120000,20000,'16:00','독채','','']],
+    {title:'숙소 등록 양식',subtitle:'예시 3줄을 지우고 입력하세요. 객실이 하나뿐인 숙소는 객실명을 비웁니다. 배정 정원을 비우면 기준 인원 + 엑스트라 베드로 계산합니다.',widths:[16,18,28,10,10,12,10,12,18,16,10,24,12,12]});
   await saveWb(wb,'숙소등록_양식.xlsx'); toast('양식을 내려받았습니다. 채운 뒤 숙소 화면에 끌어다 놓으세요.','ok'); }catch(e){ toast('실패: '+e.message,'err'); } };
 ACT.roomXlsx=async()=>{ try{ const wb=new ExcelJS.Workbook(); addSheet(wb,'숙소 목록',ROOM_HEAD,roomSheetRows(),{title:'숙소·객실 목록',subtitle:`${roomsAll().length}개 객실 · ${fmtDateY(todayStr())} 기준`,money:['평일 할인 기준요금(현금영수증 발행 조건)','추가인원 요금(1인 1박 기준)'],total:['싱글 침대 개수','퀸 침대 개수','엑스트라 베드 개수','기준 인원수(명)','배정 정원(명)']});
   await saveWb(wb,`숙소목록_${fileStamp()}.xlsx`); toast('엑셀을 만들었습니다.','ok'); }catch(e){ toast('실패: '+e.message,'err'); } };
