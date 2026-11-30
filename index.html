@@ -290,7 +290,9 @@ code{background:var(--line2);padding:1px 6px;border-radius:5px;font-size:12px}
 .pr table{width:100%;border-collapse:collapse;font-size:11px}
 .pr th,.pr td{border:1px solid #444;padding:5px 4px;text-align:center}
 .pr td.l{text-align:left}
-.pr .sig{height:30px}
+.pr .sigt{table-layout:fixed}
+.pr .sigt .sig{height:34px}
+.pr .sigt .sig td{height:34px;padding:0 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pr .foot{margin-top:12px;font-size:12px;display:flex;justify-content:space-between}
 .pr .pb{page-break-after:always}
 .pr.pb{page-break-after:always}
@@ -2543,7 +2545,7 @@ ACT.printSheet=()=>{ const prog=P(); const cid=defaultCohort(false), c=coll('coh
   if(!ps.length){ toast('인쇄할 참여자가 없습니다.'); return; } const per=18; let html='';
   for(let pg=0;pg*per<ps.length;pg++){ const chunk=ps.slice(pg*per,(pg+1)*per);
     html+=`<div class="pr ${(pg+1)*per<ps.length?'pb':''}"><h1>${esc(prog.name)} 출석부</h1><p class="ps">${esc(cohortLabel(c))} · ${day}일차 ${esc(fmtDate(addDays(c.start,day-1)))} · 장소: ${esc(prog.place||'____________')}</p>
-    <table><thead><tr><th style="width:28px">연번</th><th style="width:70px">${esc(L('f.name'))}</th><th>${esc(L('f.org'))}</th><th style="width:44px">연락처<br>뒷자리</th>${(ss.length?ss:[{time:'',title:'서명'}]).map(s=>`<th>${esc(s.time)}<br>${esc(String(s.title).slice(0,14))}</th>`).join('')}</tr></thead><tbody>
+    <table class="sigt"><thead><tr><th style="width:28px">연번</th><th style="width:70px">${esc(L('f.name'))}</th><th>${esc(L('f.org'))}</th><th style="width:50px">연락처<br>뒷자리</th>${(ss.length?ss:[{time:'',title:'서명'}]).map(s=>`<th>${esc(s.time)}<br>${esc(String(s.title).slice(0,14))}</th>`).join('')}</tr></thead><tbody>
     ${chunk.map((p,i)=>`<tr class="sig"><td>${pg*per+i+1}</td><td>${esc(p.name)}</td><td class="l">${esc(p.org||'')}</td><td>${esc(last4(p.phone))}</td>${(ss.length?ss:[1]).map(()=>'<td></td>').join('')}</tr>`).join('')}</tbody></table>
     <div class="foot"><span>※ 본인이 직접 서명 · 대리 서명 불가</span><span>확인자: ______________ (서명)</span></div></div>`; }
   doPrint(html); };
