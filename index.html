@@ -3258,16 +3258,23 @@ function parseRoomRows(rows){ let hi=-1, map={}; for(let i=0;i<Math.min(rows.len
 async function importRoomsFile(file){ if(!file) return; let rows; try{ rows=await readTable(file); }catch(e){ toast('파일을 읽지 못했습니다: '+e.message,'err'); return; }
   const P0=parseRoomRows(rows||[]); if(P0.err){ toast(P0.err,'err'); return; } if(!P0.rows.length){ toast('읽을 숙소가 없습니다.','err'); return; }
   const byName={}; roomsAll().forEach(r=>byName[roomName(r)]=r); const seen=new Set();
+  { const NOB='인원·침대 정보 없음', exp=[], usedIds=new Set(); /* 주소만 있는 줄: 이미 등록된 숙소의 주소만 갱신 (객실명이 없으면 그 숙소의 모든 객실에 적용) */
+    P0.rows.forEach(x=>{ const only=x.probs.length===1&&x.probs[0]===NOB&&x.r.address&&x.r.house;
+      if(!only){ exp.push(x); return; }
+      const nm=x.r.house+(x.r.room?' '+x.r.room:''); const hs=byName[nm]?[byName[nm]]:(x.r.room?[]:roomsAll().filter(r=>r.house===x.r.house));
+      if(!hs.length){ x.probs=['등록된 숙소 없음 (주소만으로 새 숙소는 추가 못 함)']; exp.push(x); return; }
+      hs.forEach(h=>{ if(usedIds.has(h.id)) return; usedIds.add(h.id); exp.push({line:x.line,r:Object.assign({},x.r,{room:h.room||''}),probs:[],addrOnly:true}); }); });
+    P0.rows=exp; }
   P0.rows.forEach(x=>{ const nm=x.r.house+(x.r.room?' '+x.r.room:''); if(!x.probs.length&&seen.has(nm)) x.probs.push('파일 안에서 중복'); seen.add(nm); x.nm=nm; x.old=byName[nm]; });
   const ok=P0.rows.filter(x=>!x.probs.length), nNew=ok.filter(x=>!x.old).length, nUpd=ok.length-nNew;
   const labels=Object.fromEntries(ROOM_FIELDS.map(f=>[f[0],f[1]]));
   const m=openModal(`<h3>숙소 엑셀 가져오기</h3><p class="note">${esc(file.name)} · 알아본 열: ${P0.cols.map(k=>esc(labels[k]||k)).join(', ')}</p>
     <div class="chipline"><span class="b ok">새로 추가 ${nNew}</span><span class="b c">기존 정보 갱신 ${nUpd}</span>${P0.rows.length-ok.length?`<span class="b bad">건너뜀 ${P0.rows.length-ok.length}</span>`:''}</div>
     <div class="tbl-wrap flat" style="max-height:52vh"><table class="tbl"><thead><tr><th>줄</th><th>처리</th><th>숙소명</th><th>객실</th><th>주소</th><th>침대</th><th class="num">기준</th><th class="num">정원</th><th class="c">취사</th><th class="num">평일 할인</th><th class="num">추가 1인</th><th>체크인</th><th>특이사항</th></tr></thead><tbody>${P0.rows.map(x=>`<tr class="${x.probs.length?'dim':''}"><td class="num">${x.line}</td><td class="nw">${x.probs.length?`<span class="b bad">${esc(x.probs.join(', '))}</span>`:x.old?'<span class="b c">갱신</span>':'<span class="b ok">추가</span>'}</td><td class="nw">${esc(x.r.house)}</td><td class="nw">${esc(x.r.room)}</td><td class="w14 note">${esc(x.r.address||'')}</td><td class="nw note">${esc(roomBedsText(x.r))}</td><td class="num">${x.r.baseCap||'-'}</td><td class="num"><b>${x.r.beds||'-'}</b></td><td class="c">${cookLabel(x.r.cook)}</td><td class="num nw">${x.r.price?won(x.r.price):'-'}</td><td class="num nw">${x.r.extraFee?won(x.r.extraFee):'-'}</td><td>${esc(x.r.checkin||'-')}</td><td class="w14 note">${esc(x.r.memo)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">배정 정원 칸이 비어 있으면 기준 인원 + 엑스트라 베드로 채웠습니다. 이미 있는 숙소(숙소명+객실명이 같음)는 엑셀 값으로 갱신하되, 엑셀에서 빈 칸은 원래 값을 그대로 둡니다.</p>
+    <p class="note">배정 정원 칸이 비어 있으면 기준 인원 + 엑스트라 베드로 채웠습니다. 이미 있는 숙소(숙소명+객실명이 같음)는 엑셀 값으로 갱신하되, 엑셀에서 빈 칸은 원래 값을 그대로 둡니다. <b>숙소명·주소만 있는 파일</b>도 되며, 객실명이 없으면 그 숙소의 모든 객실에 같은 주소를 넣습니다.</p>
     <div class="modal-foot"><button class="btn" data-x="0">취소</button><button class="btn primary" data-x="1" ${ok.length?'':'disabled'}>${ok.length}개 반영하기</button></div>`,{wide:true});
   m.addEventListener('click',e=>{ const b=e.target.closest('button[data-x]'); if(!b) return; if(b.dataset.x==='0'){ closeModal(m); return; }
-    const ops=ok.map(x=>{ if(x.old){ const f={}; Object.keys(x.r).forEach(k=>{ if(x.r[k]!==''&&x.r[k]!==x.old[k]) f[k]=x.r[k]; }); return Object.keys(f).length?{op:'patch',c:'rooms',id:x.old.id,f}:null; } return {op:'patch',c:'rooms',id:uid('r'),f:Object.assign({active:true},x.r)}; }).filter(Boolean);
+    const ops=ok.map(x=>{ if(x.old){ const f={}; (x.addrOnly?['address']:Object.keys(x.r)).forEach(k=>{ if(x.r[k]!==''&&x.r[k]!==x.old[k]) f[k]=x.r[k]; }); return Object.keys(f).length?{op:'patch',c:'rooms',id:x.old.id,f}:null; } return {op:'patch',c:'rooms',id:uid('r'),f:Object.assign({active:true},x.r)}; }).filter(Boolean);
     if(ops.length) commit(ops,`숙소 엑셀 가져오기: 추가 ${nNew} · 갱신 ${nUpd} (${file.name})`); closeModal(m); toast(`숙소 ${nNew}개 추가, ${nUpd}개 갱신했습니다.`,'ok'); }); }
 CHG.roomFile=el=>{ const f=el.files&&el.files[0]; el.value=''; importRoomsFile(f); };
 (function(){ let depth=0; const zone=()=>$('#room-drop'); const hasFiles=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files');
