@@ -291,8 +291,8 @@ code{background:var(--line2);padding:1px 6px;border-radius:5px;font-size:12px}
 .pr th,.pr td{border:1px solid #444;padding:5px 4px;text-align:center}
 .pr td.l{text-align:left}
 .pr .sigt{table-layout:fixed}
-.pr .sigt .sig{height:34px}
-.pr .sigt .sig td{height:34px;padding:0 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pr .sigt .sig{height:var(--rh,34px)}
+.pr .sigt .sig td{height:var(--rh,34px);padding:0 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pr .sigt .sig td.org{white-space:normal;line-height:1.15;text-overflow:clip}
 .pr .foot{margin-top:12px;font-size:12px;display:flex;justify-content:space-between}
 .pr .pb{page-break-after:always}
@@ -2543,11 +2543,11 @@ ACT.msgs=()=>{
 function doPrint(html){ const pa=$('#print-area'); pa.innerHTML=html; document.body.classList.add('printing'); const done=()=>{ document.body.classList.remove('printing'); pa.innerHTML=''; window.removeEventListener('afterprint',done); }; window.addEventListener('afterprint',done); setTimeout(()=>{ window.print(); setTimeout(()=>{ if(document.body.classList.contains('printing')) done(); },1000); },50); }
 ACT.printSheet=()=>{ const prog=P(); const cid=defaultCohort(false), c=coll('cohorts')[cid]; const day=+($('#print-day')||{}).value||1;
   const ss=sessionsFor(prog.id,c.trackId).filter(s=>(+s.day||1)===day&&s.counted!==false); const ps=partsOf(prog.id).filter(p=>p.cohortId===cid&&isActive(p)).sort((a,b)=>cmpKo(a.name,b.name));
-  if(!ps.length){ toast('인쇄할 참여자가 없습니다.'); return; } const per=18; let html='';
+  if(!ps.length){ toast('인쇄할 참여자가 없습니다.'); return; } const per=18; let html=''; const hdrH=Math.max(34,(ss.length||0)*13+30), rh=Math.max(28,Math.min(52,Math.floor((1000-100-hdrH)/per)));
   for(let pg=0;pg*per<ps.length;pg++){ const chunk=ps.slice(pg*per,(pg+1)*per);
     html+=`<div class="pr ${(pg+1)*per<ps.length?'pb':''}"><h1>${esc(prog.name)} 출석부</h1><p class="ps">${esc(cohortLabel(c))} · ${day}일차 ${esc(fmtDate(addDays(c.start,day-1)))} · 장소: ${esc(prog.place||'____________')}</p>
-    <table class="sigt"><thead><tr><th style="width:28px">연번</th><th style="width:70px">${esc(L('f.name'))}</th><th style="width:150px">${esc(L('f.org'))}</th><th style="width:50px">연락처<br>뒷자리</th>${(ss.length?ss:[{time:'',title:'서명'}]).map(s=>`<th>${esc(s.time)}<br>${esc(String(s.title).slice(0,14))}</th>`).join('')}</tr></thead><tbody>
-    ${chunk.map((p,i)=>`<tr class="sig"><td>${pg*per+i+1}</td><td>${esc(p.name)}</td><td class="l org" style="font-size:${(p.org||'').length>34?7:(p.org||'').length>24?8:(p.org||'').length>12?9:11}px">${esc(p.org||'')}</td><td>${esc(last4(p.phone))}</td>${(ss.length?ss:[1]).map(()=>'<td></td>').join('')}</tr>`).join('')}</tbody></table>
+    <table class="sigt" style="--rh:${rh}px"><thead><tr><th style="width:28px">연번</th><th style="width:70px">${esc(L('f.name'))}</th><th style="width:150px">${esc(L('f.org'))}</th><th style="width:50px">연락처<br>뒷자리</th><th style="text-align:left;padding:4px 8px;font-size:10px;line-height:13px"><div style="text-align:center;font-size:11px;margin-bottom:2px">교육과정 / 서명</div>${ss.length?ss.map(x=>`<div style="font-weight:400"><b>${esc(x.time)}</b> ${esc(x.title)}</div>`).join(''):''}</th></tr></thead><tbody>
+    ${chunk.map((p,i)=>`<tr class="sig"><td>${pg*per+i+1}</td><td>${esc(p.name)}</td><td class="l org" style="font-size:${(p.org||'').length>34?7:(p.org||'').length>24?8:(p.org||'').length>12?9:11}px">${esc(p.org||'')}</td><td>${esc(last4(p.phone))}</td><td></td></tr>`).join('')}</tbody></table>
     <div class="foot"><span>※ 본인이 직접 서명 · 대리 서명 불가</span><span>확인자: ______________ (서명)</span></div></div>`; }
   doPrint(html); };
 ACT.printBadges=()=>{ const prog=P(); const cid=defaultCohort(false), c=coll('cohorts')[cid]; const ps=partsOf(prog.id).filter(p=>p.cohortId===cid&&isActive(p)).sort((a,b)=>cmpKo(a.name,b.name)); if(!ps.length){ toast('인쇄할 참여자가 없습니다.'); return; }
