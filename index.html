@@ -1646,7 +1646,7 @@ function filteredParts(){
 VIEWS.participants=()=>{
   const prog=P(), tid=curTid(), cs=cohortsOf(prog.id,tid);
   const head=vhead(esc(L('nav.participants'))+(tid!=='all'&&multiTrack(prog.id)?' · '+esc(trackName(tid)):''),'행을 누르면 상세 정보를 고칠 수 있습니다. 이름·소속·전화 뒷자리로 검색됩니다.',
-    `<button class="btn" data-act="rowDensity" title="표의 줄 높이를 바꿉니다. 칸에 마우스를 올리면 전체 내용이 보입니다">${ui.compact?'줄 펼쳐 보기':'한 줄로 보기'}</button><button class="btn" data-act="msgs">안내 문자 만들기</button><button class="btn" data-act="copyPhones">연락처 복사</button><button class="btn" data-act="exportList">이 목록 엑셀</button><button class="btn primary" data-act="newP">+ 참여자 추가</button>`);
+    `<button class="btn" data-act="rowDensity" title="표의 줄 높이를 바꿉니다. 칸에 마우스를 올리면 전체 내용이 보입니다">${ui.compact?'줄 펼쳐 보기':'한 줄로 보기'}</button><button class="btn" data-act="msgs">안내 문자 만들기</button><button class="btn" data-act="copyPhones">연락처 복사</button><button class="btn" data-act="printRoster" title="지금 보이는 목록으로 출석자 명부(서명란)를 인쇄합니다">출석자 명부 인쇄</button><button class="btn" data-act="exportList">이 목록 엑셀</button><button class="btn primary" data-act="newP">+ 참여자 추가</button>`);
   if(!cs.length) return head+noCohorts();
   const cid=defaultCohort(true), ps=filteredParts(), dups=dupIds(prog.id), F=filtersFor(prog), lf=listFields(prog,tid);
   const th=(k,label,cls)=>`<th class="sortable ${cls||''}" data-act="sort" data-k="${k}">${esc(label)}${ui.sort.key===k?(ui.sort.dir>0?' ▲':' ▼'):''}</th>`;
@@ -2543,6 +2543,16 @@ ACT.msgs=()=>{
 
 /* ---------- 인쇄 ---------- */
 function doPrint(html){ const pa=$('#print-area'); pa.innerHTML=html; document.body.classList.add('printing'); const done=()=>{ document.body.classList.remove('printing'); pa.innerHTML=''; window.removeEventListener('afterprint',done); }; window.addEventListener('afterprint',done); setTimeout(()=>{ window.print(); setTimeout(()=>{ if(document.body.classList.contains('printing')) done(); },1000); },50); }
+ACT.printRoster=()=>{ const prog=P(); const ps=filteredParts().filter(isActive).sort((a,b)=>(cohortLabel(coll('cohorts')[a.cohortId]||{})).localeCompare(cohortLabel(coll('cohorts')[b.cohortId]||{}),'ko')||cmpKo(a.name,b.name));
+  if(!ps.length){ toast('인쇄할 참여자가 없습니다. (신청접수·참가확정 상태만 인쇄합니다)'); return; }
+  const cs=[...new Set(ps.map(p=>p.cohortId))]; const per=20, rh=42; let html='';
+  const sub=cs.length===1?cohortLabel(coll('cohorts')[cs[0]]||{}):'전체 회차';
+  for(let pg=0;pg*per<ps.length;pg++){ const chunk=ps.slice(pg*per,(pg+1)*per);
+    html+=`<div class="pr ${(pg+1)*per<ps.length?'pb':''}"><h1>${esc(prog.name)} 출석자 명부</h1><p class="ps">${esc(sub)} · 총 ${ps.length}명 · 일시: ____________________ · 장소: ${esc(prog.place||'____________')}</p>
+    <table class="sigt" style="--rh:${rh}px"><thead><tr><th style="width:30px">연번</th><th style="width:80px">${esc(L('f.name'))}</th><th>${esc(L('f.org'))}</th><th style="width:100px">연락처</th>${cs.length>1?'<th style="width:80px">회차</th>':''}<th style="width:150px">서명</th><th style="width:80px">비고</th></tr></thead><tbody>
+    ${chunk.map((p,i)=>`<tr class="sig"><td>${pg*per+i+1}</td><td>${esc(p.name)}</td><td class="l org" style="font-size:${(p.org||'').length>34?7:(p.org||'').length>24?8:(p.org||'').length>12?9:11}px">${esc(p.org||'')}</td><td style="font-size:10px">${esc(fmtPhone(p.phone))}</td>${cs.length>1?`<td style="font-size:10px">${esc(cohortLabel(coll('cohorts')[p.cohortId]||{}))}</td>`:''}<td></td><td></td></tr>`).join('')}</tbody></table>
+    <div class="foot"><span>※ 본인이 직접 서명 · 대리 서명 불가</span><span>확인자: ______________ (서명)</span></div></div>`; }
+  doPrint(html); };
 ACT.printSheet=()=>{ const prog=P(); const cid=defaultCohort(false), c=coll('cohorts')[cid]; const day=+($('#print-day')||{}).value||1;
   const ss=sessionsFor(prog.id,c.trackId).filter(s=>(+s.day||1)===day&&s.counted!==false); const ps=partsOf(prog.id).filter(p=>p.cohortId===cid&&isActive(p)).sort((a,b)=>cmpKo(a.name,b.name));
   if(!ps.length){ toast('인쇄할 참여자가 없습니다.'); return; } const per=18; let html=''; const sh=(ss.length?ss:[{time:'',title:'서명'}]).map(x=>{ const t=String(x.title||''), n=t.length; return {time:x.time||'',title:t,fs:n>26?7:n>18?8:n>11?9:10}; });
